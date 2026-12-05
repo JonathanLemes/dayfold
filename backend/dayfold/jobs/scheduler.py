@@ -10,7 +10,7 @@ from apscheduler.triggers.cron import CronTrigger
 
 from ..db import session_scope
 from ..settings import ScheduleSettings, get_section
-from .queue import enqueue_generation
+from .queue import GenerationDisabled, enqueue_generation
 
 log = logging.getLogger("dayfold.scheduler")
 _scheduler: BackgroundScheduler | None = None
@@ -19,7 +19,10 @@ JOB_ID = "daily-edition"
 
 def _fire() -> None:
     log.info("geração agendada disparada")
-    enqueue_generation("schedule")
+    try:
+        enqueue_generation("schedule")
+    except GenerationDisabled:
+        log.info("geração desativada: agendamento ignorado")
 
 
 def reschedule() -> None:
@@ -29,7 +32,7 @@ def reschedule() -> None:
         sched: ScheduleSettings = get_section(s, "schedule")  # type: ignore[assignment]
     if _scheduler.get_job(JOB_ID):
         _scheduler.remove_job(JOB_ID)
-    if sched.enabled:
+    if sched.enabled and sched.generation_enabled:
         hh, mm = map(int, sched.time.split(":"))
         _scheduler.add_job(_fire, CronTrigger(hour=hh, minute=mm, timezone=sched.timezone),
                            id=JOB_ID, misfire_grace_time=3600, coalesce=True)

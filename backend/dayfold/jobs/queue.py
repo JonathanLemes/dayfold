@@ -30,8 +30,16 @@ def recover_interrupted() -> None:
             )
 
 
+class GenerationDisabled(RuntimeError):
+    pass
+
+
 def enqueue_generation(trigger: str = "manual") -> int:
+    from ..settings import get_section
+
     with session_scope() as s:
+        if not get_section(s, "schedule").generation_enabled:  # type: ignore[attr-defined]
+            raise GenerationDisabled("a geração do jornal está desativada")
         running = s.scalar(
             select(GenerationJob.id).where(
                 GenerationJob.status.in_([JobStatus.QUEUED, JobStatus.RUNNING])

@@ -170,6 +170,8 @@ export default function Newspaper({ onTitle }: { onTitle: (t: string) => void })
           <hr className="rule thick" />
           <fieldset>
             <legend>{t("Agendamento")}</legend>
+            <label className="check"><input type="checkbox" checked={v.schedule.generation_enabled} onChange={(e) => setV({ ...v, schedule: { ...v.schedule, generation_enabled: e.target.checked } })} />{" "}{t("Geração do jornal ativada")}</label>
+            {!v.schedule.generation_enabled && <p className="small muted">{t("Nenhuma edição nova será gerada, nem pelo agendamento nem pelo botão, até você ativar de novo.")}</p>}
             <label className="check"><input type="checkbox" checked={v.schedule.enabled} onChange={(e) => setV({ ...v, schedule: { ...v.schedule, enabled: e.target.checked } })} />{" "}{t("Gerar automaticamente todos os dias")}</label>
             <div className="grid cols-2" style={{ gap: 14 }}>
               <Field label={t("Horário")}><input type="time" value={v.schedule.time} onChange={(e) => setV({ ...v, schedule: { ...v.schedule, time: e.target.value } })} /></Field>

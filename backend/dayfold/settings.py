@@ -113,6 +113,8 @@ class NewspaperSettings(BaseModel):
 
 
 class ScheduleSettings(BaseModel):
+    # Master switch: off pauses every new edition, scheduled or manual, keeping the schedule as is.
+    generation_enabled: bool = True
     enabled: bool = True
     time: str = "09:00"
     timezone: str = "America/Sao_Paulo"
