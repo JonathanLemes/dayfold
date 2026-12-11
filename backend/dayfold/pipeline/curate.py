@@ -176,10 +176,11 @@ class AISelection(BaseModel):
 
 
 AI_PROMPT = """Monte a edição de hoje do jornal "{title}".
-Seções disponíveis (slug: tema e palavras-chave): {sections}
+Seções disponíveis (slug: tema, limite de matérias e palavras-chave): {sections}
 Escolha até {max_articles} matérias entre as candidatas abaixo, priorizando relevância
-pública, diversidade de temas e de fontes, e evitando assuntos repetidos. Use no máximo
-{per_section} por seção. Prioridade: 1 = destaque, 2 = importante, 3 = nota.
+pública, diversidade de temas e de fontes, e evitando assuntos repetidos. Respeite o limite
+de cada seção e cubra todas as seções que tiverem candidatas.
+Prioridade: 1 = destaque, 2 = importante, 3 = nota.
 {preferences}
 Responda com JSON: {{"headline_id": <id>, "selected": [{{"id": <id>, "section": "<slug>",
 "priority": 1}}]}}
@@ -206,6 +207,20 @@ def preference_hint(session: Session, prefs: Preferences | None) -> str:
             f"Quer menos de: {side(False)}. Leve isso em conta sem abrir mão da diversidade.\n")
 
 
+def balanced_pool(cands: list[Candidate], size: int) -> list[Candidate]:
+    """Best candidates of every section in turn, so heavy sections do not crowd the others out."""
+    by_section: dict[str, list[Candidate]] = defaultdict(list)
+    for c in cands:  # already sorted by score
+        by_section[c.section].append(c)
+    queues = list(by_section.values())
+    pool: list[Candidate] = []
+    while len(pool) < size and any(queues):
+        for q in queues:
+            if q and len(pool) < size:
+                pool.append(q.pop(0))
+    return pool
+
+
 def ai_select(session: Session, cands: list[Candidate], news: NewspaperSettings,
               cur: CurationSettings, log: Callable[[str], None],
               prefs: Preferences | None = None) -> list[Pick] | None:
@@ -213,9 +228,9 @@ def ai_select(session: Session, cands: list[Candidate], news: NewspaperSettings,
     if ai is None:
         log("Curadoria com IA ligada, mas nenhuma IA está ativa: usando regras.")
         return None
-    pool = cands[: cur.ai_candidates]
+    pool = balanced_pool(cands, cur.ai_candidates)
     topics = list(session.scalars(select(Topic).where(Topic.enabled.is_(True)).order_by(Topic.position)))
-    sections = "; ".join(f"{t.slug}: {t.name} ({', '.join(t.keywords[:6])})" for t in topics)
+    sections = "; ".join(f"{t.slug}: {t.name}, até {t.max_articles} ({', '.join(t.keywords[:6])})" for t in topics)
     lines = []
     for c in pool:
         a = c.article
@@ -223,7 +238,7 @@ def ai_select(session: Session, cands: list[Candidate], news: NewspaperSettings,
         lines.append(f"{a.id} | {c.section} | {a.provider.name} | {a.title} | {summary}")
     prompt = AI_PROMPT.format(
         title=news.title, sections=sections, max_articles=news.max_articles,
-        per_section=max(t.max_articles for t in topics), lines="\n".join(lines),
+        lines="\n".join(lines),
         preferences=preference_hint(session, prefs),
     )
     log(f"Enviando {len(pool)} candidatas para {ai.label} (~{len(prompt) // 4} tokens).")
@@ -234,6 +249,8 @@ def ai_select(session: Session, cands: list[Candidate], news: NewspaperSettings,
         return None
     valid_ids = {c.article.id: c for c in pool}
     slugs = {t.slug for t in topics}
+    limits = {t.slug: t.max_articles for t in topics}
+    per_section: dict[str, int] = defaultdict(int)
     picks: list[Pick] = []
     seen: set[int] = set()
     for s in result.selected:
@@ -242,6 +259,9 @@ def ai_select(session: Session, cands: list[Candidate], news: NewspaperSettings,
         seen.add(s.id)
         c = valid_ids[s.id]
         section = s.section if s.section in slugs else c.section
+        if per_section[section] >= limits.get(section, 3):
+            continue  # the model went over the section limit
+        per_section[section] += 1
         picks.append(Pick(s.id, section, s.priority, c.score, s.id == result.headline_id))
         if len(picks) >= news.max_articles:
             break
