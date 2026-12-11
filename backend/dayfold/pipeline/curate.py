@@ -180,7 +180,7 @@ Seções disponíveis (slug: tema e palavras-chave): {sections}
 Escolha até {max_articles} matérias entre as candidatas abaixo, priorizando relevância
 pública, diversidade de temas e de fontes, e evitando assuntos repetidos. Use no máximo
 {per_section} por seção. Prioridade: 1 = destaque, 2 = importante, 3 = nota.
-{preferences}
+{preferences}{headline_rule}
 Responda com JSON: {{"headline_id": <id>, "selected": [{{"id": <id>, "section": "<slug>",
 "priority": 1}}]}}
 
@@ -225,6 +225,7 @@ def ai_select(session: Session, cands: list[Candidate], news: NewspaperSettings,
         title=news.title, sections=sections, max_articles=news.max_articles,
         per_section=max(t.max_articles for t in topics), lines="\n".join(lines),
         preferences=preference_hint(session, prefs),
+        headline_rule=headline_rule(cur.headline_sections, topics),
     )
     log(f"Enviando {len(pool)} candidatas para {ai.label} (~{len(prompt) // 4} tokens).")
     try:
@@ -264,8 +265,24 @@ def curate(session: Session, news: NewspaperSettings, cur: CurationSettings,
     if cur.use_ai:
         picks = ai_select(session, cands, news, cur, log, prefs)
         if picks:
-            return order(session, picks), "ai"
-    return order(session, rule_select(session, cands, news, cur)), "rules"
+            return order(session, pin_headline(picks, cur.headline_sections)), "ai"
+    return order(session, pin_headline(rule_select(session, cands, news, cur), cur.headline_sections)), "rules"
+
+
+def headline_rule(sections: list[str], topics: list[Topic]) -> str:
+    """Prompt line asking the AI for a headline from the chosen sections (empty when automatic)."""
+    names = [f"{t.slug} ({t.name})" for t in topics if t.slug in sections]
+    return f"A manchete (headline_id) deve ser uma matéria de uma destas seções: {', '.join(names)}.\n" if names else ""
+
+
+def pin_headline(picks: list[Pick], sections: list[str]) -> list[Pick]:
+    """Keep the headline inside `sections` when the edition has a story of them ([] = automatic)."""
+    lead = [p for p in picks if p.section in sections]
+    if lead and not any(p.is_headline and p.section in sections for p in picks):
+        for p in picks:
+            p.is_headline = False
+        min(lead, key=lambda p: (p.priority, -p.score)).is_headline = True
+    return picks
 
 
 def order(session: Session, picks: list[Pick]) -> list[Pick]:
