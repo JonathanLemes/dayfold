@@ -249,6 +249,8 @@ export const en: Record<string, string> = {
   "(exige IA)": "(requires AI)",
   "Idade máxima (horas)": "Maximum age (hours)",
   "Máx. por provedor": "Max per provider",
+  "Seções da manchete": "Headline sections",
+  "a manchete sai de uma destas seções quando a edição tiver matéria delas; nenhuma marcada = automática": "the headline comes from one of these sections whenever the edition has a story from them; none checked = automatic",
   "Idiomas aceitos": "Accepted languages",
   "códigos separados por vírgula": "comma separated codes",
   "Candidatas enviadas à IA": "Candidates sent to the AI",
