@@ -134,6 +134,10 @@ class AIClient:
             "max_tokens": max_tokens,
             "system": system,
             "messages": [{"role": "user", "content": prompt}],
+            # Newer models think by default and the thinking counts against max_tokens: on a long
+            # curation prompt it can use the whole budget and leave no text. These calls only need
+            # JSON, so thinking stays off.
+            "thinking": {"type": "disabled"},
         }
         try:
             r = httpx.post(f"{base}/v1/messages", json=body, headers=headers,
