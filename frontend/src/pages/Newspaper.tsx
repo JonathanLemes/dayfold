@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { t } from "../i18n";
-import { get, put, type Newspaper as NewspaperT, type Settings, type Typography } from "../api";
+import { get, put, type Newspaper as NewspaperT, type Settings, type Topic, type Typography } from "../api";
 import { Field, Loading, OptionalNumber, SectionTitle, useAction, useLoad } from "../components/ui";
 
 const TYPE_LABEL: Record<keyof Typography, string> = {
@@ -37,6 +37,7 @@ function TypePreview({ news, family }: { news: NewspaperT; family: string }) {
 export default function Newspaper({ onTitle }: { onTitle: (t: string) => void }) {
   const { run, busy } = useAction();
   const { data, reload } = useLoad(() => get<Settings>("/api/settings"));
+  const { data: topics } = useLoad(() => get<Topic[]>("/api/topics"));
   const [v, setV] = useState<Settings["values"] | null>(null);
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [coverBusy, setCoverBusy] = useState(false);
@@ -195,6 +196,16 @@ export default function Newspaper({ onTitle }: { onTitle: (t: string) => void })
               <Field label={t("Máx. por provedor")}><input type="number" min={1} max={20} value={v.curation.per_provider_limit} onChange={(e) => setV({ ...v, curation: { ...v.curation, per_provider_limit: Number(e.target.value) } })} /></Field>
               <Field label={t("Idiomas aceitos")} hint={t("códigos separados por vírgula")}>
                 <input type="text" value={v.curation.languages.join(", ")} onChange={(e) => setV({ ...v, curation: { ...v.curation, languages: e.target.value.split(",").map((s) => s.trim()).filter(Boolean) } })} />
+              </Field>
+              <Field label={t("Seções da manchete")} hint={t("a manchete sai de uma destas seções quando a edição tiver matéria delas; nenhuma marcada = automática")}>
+                <div>
+                  {(topics ?? []).filter((tp) => tp.enabled).map((tp) => (
+                    <label key={tp.slug} className="check">
+                      <input type="checkbox" checked={v.curation.headline_sections.includes(tp.slug)} onChange={(e) => setV({ ...v, curation: { ...v.curation, headline_sections: e.target.checked ? [...v.curation.headline_sections, tp.slug] : v.curation.headline_sections.filter((s) => s !== tp.slug) } })} />
+                      {tp.name}
+                    </label>
+                  ))}
+                </div>
               </Field>
               <Field label={t("Candidatas enviadas à IA")}><input type="number" min={10} max={120} value={v.curation.ai_candidates} onChange={(e) => setV({ ...v, curation: { ...v.curation, ai_candidates: Number(e.target.value) } })} /></Field>
             </div>

@@ -67,7 +67,7 @@ export type Settings = {
   values: {
     newspaper: Newspaper;
     schedule: { generation_enabled: boolean; enabled: boolean; time: string; timezone: string };
-    curation: { use_ai: boolean; max_age_hours: number; languages: string[]; blocked_keywords: string[]; ai_candidates: number; per_provider_limit: number; use_feedback: boolean; feedback_weight: number };
+    curation: { use_ai: boolean; max_age_hours: number; languages: string[]; blocked_keywords: string[]; ai_candidates: number; per_provider_limit: number; headline_sections: string[]; use_feedback: boolean; feedback_weight: number };
     charge: { mode: "structured" | "illustrated"; style: string };
     device: { cover_width: number; cover_height: number; image_max_width: number; screensaver_cover: boolean };
     distribution: { feed_token: string; keep_editions: number };

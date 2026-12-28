@@ -45,3 +45,30 @@ def test_helpers():
     assert strip_author("Por da Agência Senado") == "Agência Senado"
     assert strip_author("courtney.groeneveld") == "Courtney Groeneveld"
     assert html_to_paragraphs("<p>Um</p><script>x</script><p>Dois</p>") == "Um\n\nDois"
+
+
+def test_pin_headline_moves_headline_to_chosen_section():
+    from dayfold.pipeline.curate import Pick, pin_headline
+
+    picks = [Pick(1, "economy", 1, 3.0, True), Pick(2, "tech", 2, 2.0), Pick(3, "tech", 1, 2.5)]
+    pin_headline(picks, ["tech"])
+    assert [p.article_id for p in picks if p.is_headline] == [3]
+
+
+def test_pin_headline_keeps_headline_when_automatic_or_section_missing():
+    from dayfold.pipeline.curate import Pick, pin_headline
+
+    picks = [Pick(1, "economy", 1, 3.0, True), Pick(2, "tech", 2, 2.0)]
+    assert [p.article_id for p in pin_headline(picks, []) if p.is_headline] == [1]
+    assert [p.article_id for p in pin_headline(picks, ["sports"]) if p.is_headline] == [1]
+    assert [p.article_id for p in pin_headline(picks, ["sports", "economy"]) if p.is_headline] == [1]
+
+
+def test_headline_rule_lists_only_known_sections():
+    from types import SimpleNamespace
+
+    from dayfold.pipeline.curate import headline_rule
+
+    topics = [SimpleNamespace(slug="tech", name="Tech"), SimpleNamespace(slug="ai", name="AI")]
+    assert headline_rule([], topics) == ""
+    assert "tech (Tech), ai (AI)" in headline_rule(["tech", "ai", "nope"], topics)
